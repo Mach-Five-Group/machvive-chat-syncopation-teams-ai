@@ -1,0 +1,51 @@
+{
+  "name": "@machfivetechchicago/machvive-chat-syncopation-teams-ai",
+  "version": "0.2.4",
+  "description": "Machvive Chat Syncopation personal tab for Microsoft Teams",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mach-Five-Group/machvive-chat-syncopation-teams-ai.git"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./workspace": "./src/workspace.js"
+  },
+  "files": [
+    "src",
+    "dist",
+    "bin"
+  ],
+  "bin": {
+    "machvive-teams": "bin/package.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "package": "node bin/package.js",
+    "prepack": "npm run build",
+    "test": "npm run build && node smoke.js",
+    "package:local": "node bin/package.js https://localhost:53000",
+    "dev:https": "npm run build && npm run package:local && node scripts/https.js"
+  },
+  "dependencies": {
+    "@machfivetechchicago/machvive-chat-syncopation-ai": "^1.0.1",
+    "@microsoft/teams-js": "^2.60.0",
+    "fflate": "^0.8.4",
+    "marked": "^18.4.2",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-draft-04": "^1.0.0",
+    "ajv-formats": "^3.0.1",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://mach-five-group.github.io/machvive-chat-syncopation-teams-ai/"
+}

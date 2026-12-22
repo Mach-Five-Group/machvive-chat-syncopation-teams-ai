@@ -1,0 +1,80 @@
+import {chromium} from 'playwright-core'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const https = process.argv.includes('--https')
+const server = https ? null : await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true}})
+let browser
+try {
+  browser = await chromium.launch({channel:'chrome'})
+  const page = await browser.newPage()
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror',err=>{console.error(err); errors.push(err.message)})
+  const response = await page.goto(https ? 'https://localhost:53000/' : 'http://127.0.0.1:4173')
+  assert.match(response.headers()['content-security-policy'],/teams.microsoft.com/)
+  const input = page.locator('textarea')
+  const table=page.locator('table')
+  const log=page.locator('#log')
+  for (const width of [1200,375]) {
+    await page.setViewportSize({width,height:800})
+    if (width===375) await page.locator('.suggest').first().click()
+    else {
+      await input.fill('Show me the top 10 HCPs in my territory for all products')
+      await input.press('Enter')
+    }
+    await page.locator('.waiting').waitFor()
+    await table.waitFor()
+    const rows=await table.locator('tbody tr').allTextContents()
+    assert.equal(rows.length,10)
+    assert.equal(await table.locator('.up,.down').count(),10)
+    assert(await log.evaluate(el=>el.scrollWidth<=el.clientWidth))
+    await page.getByRole('link',{name:'Julian Brooks'}).click()
+    await page.getByRole('heading',{name:'Julian Brooks'}).waitFor()
+    const prompt='Show me TRx by product for the last 12 months'
+    await page.getByRole('button',{name:prompt}).click()
+    const chart=log.locator('figure').first()
+    await chart.waitFor()
+    assert.match(await chart.innerText(),/Julian Brooks/)
+    assert.equal(await chart.locator('polyline').count(),3)
+    assert.equal(await chart.locator('circle').count(),36)
+    const slider=chart.getByRole('slider')
+    const latest=await chart.locator('output').innerText()
+    await slider.press('Home')
+    assert.notEqual(await chart.locator('output').innerText(),latest)
+    await slider.press('End')
+    assert(await log.evaluate(el=>el.scrollWidth<=el.clientWidth))
+    if (process.argv.includes('--capture')) await page.screenshot({path:'node_modules/crm'+width+'.png'})
+    await page.getByRole('link',{name:'Julian Brooks'}).click()
+    await page.getByRole('button',{name:/Summarize/}).click()
+    await log.getByText(/791 TRx/).waitFor()
+    await page.getByRole('link',{name:'Maya Chen'}).click()
+    if(width===375) await page.locator('#close').click()
+    await input.fill(prompt)
+    await input.press('Enter')
+    const second=log.locator('figure').nth(1)
+    await second.waitFor()
+    assert.match(await second.innerText(),/Maya Chen/)
+    assert.notEqual(await second.locator('output').innerText(),latest)
+    assert.equal(await chart.locator('output').innerText(),latest)
+    await page.locator('#reset').click()
+    await input.waitFor()
+    assert.equal(await table.count(),0)
+  }
+  await input.fill('**top 10 HCPs**, **fastest growth**, **declining TRx**, or **selected profile**.')
+  await input.press('Enter')
+  await table.waitFor()
+  assert.equal(await table.locator('tbody tr').count(),10)
+  await input.fill('help')
+  await input.press('Enter')
+  await log.getByRole('button',{name:'fastest growth',exact:true}).click()
+  await log.getByRole('heading',{name:'Fastest growth'}).waitFor()
+  assert.equal(await table.last().locator('tbody tr').count(),7)
+  assert.deepEqual(errors,[])
+  console.log('CRM chat, spinner, profile, reset and narrow layout passed')
+} catch(error) {
+  console.error(error)
+  throw error
+} finally {
+  await browser?.close()
+  await server?.close()
+}

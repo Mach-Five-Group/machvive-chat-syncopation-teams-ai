@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright-core'
+const browser=await chromium.launch({channel:'chrome'})
+try {
+  const page=await browser.newPage()
+  page.setDefaultTimeout(3500)
+  page.on('pageerror',console.error)
+  await page.addInitScript(()=>{
+    window.SpeechRecognition=class {
+      start(){window.rec=this}
+      stop(){this.stopped=true}
+    }
+  })
+  await page.goto('https://localhost:53000/')
+  const mic=page.getByRole('button',{name:'Dictation'})
+  const field=page.locator('textarea')
+  await field.fill('Show me')
+  await mic.click()
+  assert.equal(await mic.getAttribute('aria-pressed'),'true')
+  const say=text=>page.evaluate(transcript=>window.rec.onresult({results:[[{transcript}]]}),text)
+  await say('top')
+  await say('top 10 HCPs')
+  assert.equal(await field.inputValue(),'Show me top 10 HCPs')
+  await mic.click()
+  assert(await page.evaluate(()=>window.rec.stopped))
+  await say('top 10 HCPs in my territory')
+  assert.equal(await field.inputValue(),'Show me top 10 HCPs in my territory')
+  await field.fill('Edited')
+  await say('late')
+  assert.equal(await field.inputValue(),'Edited')
+  assert.equal(await page.locator('.user').count(),0)
+  await mic.click()
+  await page.evaluate(()=>window.rec.onerror({error:'not-allowed'}))
+  await page.getByText(/Mic blocked/).waitFor()
+  await mic.click()
+  await page.evaluate(()=>window.rec.onend())
+  assert.equal(await mic.getAttribute('aria-pressed'),'false')
+  await mic.click()
+  await page.locator('#reset').click()
+  assert(await page.evaluate(()=>window.rec.stopped))
+  assert.equal(await field.inputValue(),'')
+  await page.setViewportSize({width:375,height:800})
+  await page.screenshot({path:'node_modules/mic.png'})
+  await page.addInitScript(()=>{window.SpeechRecognition=window.webkitSpeechRecognition=undefined})
+  await page.reload()
+  assert(await mic.isDisabled())
+  await field.fill('top 10')
+  await field.press('Enter')
+  await page.locator('table').waitFor()
+  console.log('Voice toggle, draft, late results, denial, end, reset and fallback passed')
+} finally {await browser.close()}
